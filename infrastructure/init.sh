@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --set=pw="$TS_DB_PASSWORD" <<'SQL'
+CREATE ROLE ts_lab LOGIN PASSWORD :'pw' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+GRANT CONNECT ON DATABASE traceshield TO ts_lab;
+GRANT USAGE, CREATE ON SCHEMA public TO ts_lab;
+SQL

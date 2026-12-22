@@ -1,0 +1,1 @@
+index=traceshield action=forward external=true approved=false status!=failure | table timestamp user event_id source_ip

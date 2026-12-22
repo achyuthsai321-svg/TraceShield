@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: traceshield
+      TS_DB_PASSWORD: ${TS_DB_PASSWORD:?run setup.py}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run setup.py}
+      POSTGRES_DB: traceshield
+    volumes: ["pgdata:/var/lib/postgresql/data", "./infrastructure/init.sh:/docker-entrypoint-initdb.d/init.sh:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traceshield"]
+      interval: 4s
+      timeout: 3s
+      retries: 25
+  api:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://ts_lab:${TS_DB_PASSWORD}@db/traceshield
+      TS_ADMIN_PASSWORD: ${TS_ADMIN_PASSWORD}
+      TS_MANAGER_PASSWORD: ${TS_MANAGER_PASSWORD}
+      TS_L1_PASSWORD: ${TS_L1_PASSWORD}
+      TS_L2_PASSWORD: ${TS_L2_PASSWORD}
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+volumes:
+  pgdata: {}

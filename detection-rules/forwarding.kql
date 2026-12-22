@@ -1,0 +1,1 @@
+TraceShield_CL | where action == "forward" and external == true and approved == false and status != "failure" | project timestamp, user, event_id, source_ip

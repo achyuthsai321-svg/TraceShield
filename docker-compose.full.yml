@@ -1,0 +1,39 @@
+services:
+  api:
+    environment:
+      SEARCH_URL: http://search:9200
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+    networks: [default,lab]
+  worker:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://ts_lab:${TS_DB_PASSWORD}@db/traceshield
+      SEARCH_URL: http://search:9200
+    command: ["celery","-A","app.worker:app","worker","-B","--schedule=/tmp/beat","--concurrency=1","--loglevel=INFO"]
+    networks: [default,lab]
+    depends_on:
+      api: {condition: service_healthy}
+      redis: {condition: service_started}
+      search: {condition: service_started}
+  redis:
+    image: redis:7-alpine
+    networks: [lab]
+  search:
+    image: opensearchproject/opensearch:2.19.3
+    environment:
+      discovery.type: single-node
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    networks: [lab]
+    volumes: [indexdata:/usr/share/opensearch/data]
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ai]
+    volumes: [models:/root/.ollama]
+    networks: [default]
+networks:
+  lab: {internal: true}
+volumes:
+  indexdata: {}
+  models: {}

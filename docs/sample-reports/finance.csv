@@ -1,0 +1,12 @@
+timestamp,event_id,source,user,action,status,device_id,source_ip
+2026-12-22T09:00:00Z,EVT-00101,entra,finance.user@example.org,login,success,WS-41,192.0.2.10
+2026-12-22T09:01:00Z,EVT-00102,entra,finance.user@example.org,login,failure,WS-41,192.0.2.25
+2026-12-22T09:02:00Z,EVT-00103,entra,finance.user@example.org,login,failure,WS-41,192.0.2.25
+2026-12-22T09:03:00Z,EVT-00104,entra,finance.user@example.org,login,failure,WS-41,192.0.2.25
+2026-12-22T09:04:00Z,EVT-00105,entra,finance.user@example.org,login,failure,WS-41,192.0.2.25
+2026-12-22T09:05:00Z,EVT-00106,entra,finance.user@example.org,login,failure,WS-41,192.0.2.25
+2026-12-22T09:06:00Z,EVT-00107,entra,finance.user@example.org,login,success,WS-41,192.0.2.25
+2026-12-22T09:07:00Z,EVT-00108,m365,finance.user@example.org,inbox_rule,success,WS-41,192.0.2.25
+2026-12-22T09:08:00Z,EVT-00109,m365,finance.user@example.org,forward,success,WS-41,192.0.2.25
+2026-12-22T09:09:00Z,EVT-00110,m365,finance.user@example.org,send,success,WS-41,192.0.2.25
+2026-12-22T09:10:00Z,EVT-00111,cloud,finance.user@example.org,download,success,WS-41,192.0.2.25

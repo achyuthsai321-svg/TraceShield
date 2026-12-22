@@ -1,0 +1,20 @@
+title: External mailbox forwarding on TraceShield normalized records
+id: a7191bf9-c66b-418c-90ae-d8019aff295f
+status: experimental
+logsource:
+  product: traceshield
+  category: application
+detection:
+  selection:
+    action: forward
+    external: true
+  exclude:
+    approved: true
+  failure:
+    status: failure
+  condition: selection and not exclude and not failure
+falsepositives:
+  - Approved delegate missing an exception
+level: high
+tags:
+  - attack.t1114.003

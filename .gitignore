@@ -1,0 +1,12 @@
+.env
+*.db*
+**/__pycache__/
+*.pyc
+**/node_modules/
+**/dist/
+**/.pytest_cache/
+**/.ruff_cache/
+.coverage*
+*.dump
+*.log
+.venv/

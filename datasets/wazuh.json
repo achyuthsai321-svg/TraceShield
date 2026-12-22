@@ -1,0 +1,21 @@
+{
+  "id": "W-1",
+  "agent": {
+    "name": "host01"
+  },
+  "rule": {
+    "id": "demo"
+  },
+  "timestamp": "2026-12-22T09:10:00Z",
+  "data": {
+    "win": {
+      "system": {
+        "eventID": "4625"
+      },
+      "eventdata": {
+        "targetUserName": "alex",
+        "ipAddress": "192.0.2.5"
+      }
+    }
+  }
+}

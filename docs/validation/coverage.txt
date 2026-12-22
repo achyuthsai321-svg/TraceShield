@@ -1,0 +1,11 @@
+--------------------------------------
+app/__init__.py        0      0   100%
+app/engine.py        140      2    99%
+app/labs.py           36      1    97%
+app/main.py          456     25    95%
+app/reporting.py      34      0   100%
+app/store.py         102      3    97%
+app/worker.py         30      3    90%
+--------------------------------------
+TOTAL                798     34    96%
+118 passed, 1 warning in 7.20s

@@ -1,0 +1,16 @@
+{
+  "scope": "Synthetic event-level send, forward, download and share only. Excludes API, DB, queue, UI and I/O.",
+  "system": "Linux",
+  "python": "3.12.16",
+  "events": 100000,
+  "normalization_s": 1.901,
+  "detection_s": 0.536,
+  "events_per_second": 41039,
+  "tp": 8532,
+  "fp": 500,
+  "fn": 468,
+  "tn": 90500,
+  "precision": 0.9446412754650133,
+  "recall": 0.948,
+  "false_positive_rate": 0.005494505494505495
+}
