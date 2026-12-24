@@ -34,13 +34,16 @@ from .store import add, audit, db, get, ingest, lock, now, ph, rows, setup, uid
 
 @asynccontextmanager
 async def lifespan(app):
-    setup()
-    yield
+    try:
+        setup()
+        yield
+    finally:
+        db.dispose()
 
 
 app = FastAPI(
     title="TraceShield",
-    version="0.1.0",
+    version="0.2.0rc1",
     lifespan=lifespan,
     docs_url=None,
     redoc_url=None,
@@ -331,6 +334,11 @@ def status(
 ):
     c.allow()
     r = c.read("alert", id)
+    check(
+        c.read("incident", r.data["incident"]).data["status"] != "Closed",
+        409,
+        "Case closed",
+    )
     r.data = dict(r.data, status=state)
     c.log(state, id)
 
@@ -426,12 +434,29 @@ def escalate(id: str, c=Depends(Context)):
 
 @app.post(P + "/incidents/{id}/close")
 def close(id: str, x: Note, c=Depends(Context)):
+    check(x.note.strip(), 422, "Add a resolution")
     change(c, id, "Closed", x.note, status="Closed", closed=now())
+    for a in c.case(id)["alerts"]:
+        r = c.read("alert", a["key"])
+        r.data = dict(r.data, status="Resolved")
+    for r in c.all("response"):
+        if r.data["incident"] == id and r.data["state"] == "Pending":
+            r.data = dict(r.data, state="Cancelled")
+            c.log("Simulation cancelled", r.key)
 
 
 @app.post(P + "/incidents/{id}/response-requests")
 def request(id: str, c=Depends(Context)):
     key = uid()
+    c.allow()
+    check(
+        not any(
+            r.data["incident"] == id and r.data["state"] == "Pending"
+            for r in c.all("response")
+        ),
+        409,
+        "Review the pending request first",
+    )
     change(c, id, "Simulation requested", key)
     add(
         c.s,
@@ -532,13 +557,24 @@ def test(i: int, c=Depends(Context)):
 @app.post(P + "/intel")
 def intel(ip: str, expires: int, c=Depends(Context)):
     c.allow("admin")
+    import re
+
+    ip = ip.strip().lower()
     try:
         ip = str(ipaddress.ip_address(ip))
+        kind = "ip"
     except ValueError:
-        raise HTTPException(422, "Invalid IP")
+        if re.fullmatch("[0-9a-f]{64}", ip):
+            kind = "sha256"
+        elif len(ip) <= 253 and re.fullmatch(
+            r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", ip
+        ):
+            kind = "domain"
+        else:
+            raise HTTPException(422, "Invalid IP, DNS name or SHA-256")
     check(expires > time.time(), 422)
     r = get(c.s, "intel", ip, c.scope) or add(c.s, "intel", ip, {}, c.scope)
-    r.data = dict(expires=expires, source=c.name)
+    r.data = dict(expires=expires, source=c.name, kind=kind)
     c.log("indicator added", ip)
 
 
@@ -619,8 +655,14 @@ def summary(id: str, c=Depends(Context)):
 @app.get(P + "/scenarios")
 def labs(c=Depends(Context)):
     c.allow()
+    completed = {
+        r.data["i"]
+        for r in rows(c.s, "replay", "replay:" + c.name)
+        if r.data.get("result")
+    }
     return [
         dict(
+            completed=i in completed,
             id=i,
             title=t,
             difficulty="Beginner"
@@ -643,7 +685,7 @@ def replay(c, id):
 @app.post(P + "/replays")
 def start(i: int, c=Depends(Context)):
     c.allow()
-    check(1 <= i <= 15, 422)
+    check(1 <= i <= len(catalog), 422)
     id = uid()
     add(
         c.s,

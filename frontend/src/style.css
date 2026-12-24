@@ -364,3 +364,9 @@ form {
     gap: 5px;
   }
 }
+.triage {flex-wrap:wrap;margin:1rem 0;gap:0.6rem}
+.triage input {flex:1 1 230px;min-width:0}
+.login details {font-size:0.86rem;line-height:1.6;color:#b9cce5;margin-top:.8rem}
+.login summary {cursor:pointer;color:#77cffa}
+.login .failure {color:#ffc4c4;border-left:3px solid #ee6868;padding:.5rem .8rem;background:#341e2e}
+progress {width:100%;accent-color:#22c3e4;height:9px;margin:.6rem 0}

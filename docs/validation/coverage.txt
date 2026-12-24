@@ -1,11 +1,15 @@
---------------------------------------
+Name               Stmts   Miss  Cover   Missing
+------------------------------------------------
 app/__init__.py        0      0   100%
-app/engine.py        140      2    99%
-app/labs.py           36      1    97%
-app/main.py          456     25    95%
-app/reporting.py      34      0   100%
-app/store.py         102      3    97%
-app/worker.py         30      3    90%
---------------------------------------
-TOTAL                798     34    96%
-118 passed, 1 warning in 7.20s
+app/collector.py      55     23    58%   25, 31, 49-79, 83
+app/engine.py        142      2    99%   58, 183
+app/labs.py           36      1    97%   159
+app/main.py          477     19    96%   61, 71, 75, 179, 227, 233-235, 251-252, 285-286, 506, 574, 831-832, 839, 852-853, 858
+app/reporting.py      38      0   100%
+app/store.py         102      3    97%   40, 81, 198
+app/worker.py         30      3    90%   17, 29, 55
+------------------------------------------------
+TOTAL                880     51    94%
+200 passed, 2 warnings in 20.47s
+Linux /proc/self/fd check immediately before TemporaryDirectory removal
+Active test.db handles at cleanup: 0

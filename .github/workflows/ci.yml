@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: "24"}
       - run: pip install -r backend/requirements.txt pytest pytest-cov ruff
-      - run: cd backend && ruff check --select F app && python -m pytest --cov=app --cov-fail-under=80
+      - run: cd backend && ruff check --select F app && python -m pytest --cov=app --cov-fail-under=90 && python validate_cases.py
       - run: cd frontend && npm ci && npm run build
       - run: python setup.py && docker compose up --build --wait && curl --fail http://localhost:8000/health
       - if: always()
@@ -22,3 +22,16 @@ jobs:
           scan-type: fs
           severity: CRITICAL
           exit-code: "1"
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "24"}
+      - shell: pwsh
+        run: |
+          python run_demo.py --verify 2>&1 | Tee-Object -FilePath verification.log
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (Select-String -Path verification.log -Pattern 'WinError 32|Exception ignored in') { exit 1 }

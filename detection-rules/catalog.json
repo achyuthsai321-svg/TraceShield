@@ -203,7 +203,7 @@
     "category": "intel",
     "technique": "",
     "action": "any",
-    "condition": "IP in active feed",
+    "condition": "IP, domain or SHA-256 in active feed",
     "review": "Check feed validity",
     "severity": "High",
     "version": 1
@@ -272,6 +272,171 @@
     "condition": "external after anomalous login within 30 minutes",
     "review": "Confirm both actions with owner",
     "severity": "Critical",
+    "version": 1
+  },
+  {
+    "id": "TS-026",
+    "title": "Account reactivation",
+    "category": "identity",
+    "technique": "T1098",
+    "action": "reactivate",
+    "condition": "unusual",
+    "review": "Check HR reinstatement",
+    "severity": "Medium",
+    "version": 1
+  },
+  {
+    "id": "TS-027",
+    "title": "Off-hours sign-in",
+    "category": "identity",
+    "technique": "T1078",
+    "action": "after_hours_login",
+    "condition": "unusual",
+    "review": "Verify shift schedule and time zone",
+    "severity": "Medium",
+    "version": 1
+  },
+  {
+    "id": "TS-028",
+    "title": "MFA removal",
+    "category": "identity",
+    "technique": "T1098",
+    "action": "remove_mfa",
+    "condition": "unusual",
+    "review": "Check helpdesk approval",
+    "severity": "High",
+    "version": 1
+  },
+  {
+    "id": "TS-029",
+    "title": "Administrative session anomaly",
+    "category": "identity",
+    "technique": "T1078",
+    "action": "admin_login",
+    "condition": "unusual",
+    "review": "Confirm privileged access window",
+    "severity": "High",
+    "version": 1
+  },
+  {
+    "id": "TS-030",
+    "title": "New mailbox delegate",
+    "category": "email",
+    "technique": "T1098.002",
+    "action": "delegate",
+    "condition": "unusual",
+    "review": "Check assistant coverage",
+    "severity": "High",
+    "version": 1
+  },
+  {
+    "id": "TS-031",
+    "title": "Bulk mailbox deletion",
+    "category": "email",
+    "technique": "T1070.008",
+    "action": "delete_mail",
+    "condition": "count >= 100",
+    "review": "Check retention policy",
+    "severity": "High",
+    "version": 1
+  },
+  {
+    "id": "TS-032",
+    "title": "External recipient burst",
+    "category": "outbound",
+    "technique": "",
+    "action": "external_recipients",
+    "condition": "count >= 50",
+    "review": "Verify distribution list",
+    "severity": "Medium",
+    "version": 1
+  },
+  {
+    "id": "TS-033",
+    "title": "Unusual process creation",
+    "category": "device",
+    "technique": "",
+    "action": "process",
+    "condition": "unusual",
+    "review": "Compare signer and parent against baseline",
+    "severity": "Medium",
+    "version": 1
+  },
+  {
+    "id": "TS-034",
+    "title": "Protected file modification",
+    "category": "data",
+    "technique": "",
+    "action": "protected_file",
+    "condition": "unusual",
+    "review": "Compare change ticket and baseline hash",
+    "severity": "High",
+    "version": 1
+  },
+  {
+    "id": "TS-035",
+    "title": "Unexpected endpoint shutdown",
+    "category": "device",
+    "technique": "T1529",
+    "action": "shutdown",
+    "condition": "unusual",
+    "review": "Verify patch schedule",
+    "severity": "Medium",
+    "version": 1
+  },
+  {
+    "id": "TS-036",
+    "title": "Blocked connection burst",
+    "category": "outbound",
+    "technique": "",
+    "action": "blocked_connections",
+    "condition": "count >= 100",
+    "review": "Check firewall changes",
+    "severity": "Medium",
+    "version": 1
+  },
+  {
+    "id": "TS-037",
+    "title": "Failed DNS lookup burst",
+    "category": "outbound",
+    "technique": "",
+    "action": "dns_errors",
+    "condition": "count >= 50",
+    "review": "Check resolver health",
+    "severity": "Medium",
+    "version": 1
+  },
+  {
+    "id": "TS-038",
+    "title": "Cloud trust change",
+    "category": "identity",
+    "technique": "T1484.002",
+    "action": "trust_change",
+    "condition": "unusual",
+    "review": "Check approved federation changes",
+    "severity": "High",
+    "version": 1
+  },
+  {
+    "id": "TS-039",
+    "title": "Bulk mailbox reads",
+    "category": "email",
+    "technique": "T1114.002",
+    "action": "read_mail",
+    "condition": "count >= 150",
+    "review": "Check migration tasks",
+    "severity": "High",
+    "version": 1
+  },
+  {
+    "id": "TS-040",
+    "title": "Removable media connected",
+    "category": "device",
+    "technique": "",
+    "action": "usb_connect",
+    "condition": "unusual",
+    "review": "Check device enrollment",
+    "severity": "Medium",
     "version": 1
   }
 ]

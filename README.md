@@ -1,6 +1,6 @@
 # TraceShield
 
-**Identity and business email compromise investigations · Local SOC lab · v0.1.0 preview**
+**Identity and business email compromise investigations · Local SOC lab · v0.2.0rc1 · private lab preview**
 
 TraceShield helps an analyst reconstruct what happened to a mailbox, decide which alerts belong together, preserve supporting records and explain an escalation. A finance team might first notice unusual payment instructions. Here, an analyst can check whether sign-in failures, new device activity, forwarding and bulk messages support an account compromise hypothesis.
 
@@ -9,6 +9,10 @@ TraceShield helps an analyst reconstruct what happened to a mailbox, decide whic
 ## Start on Windows 11, WSL2 or Linux
 
 Use Python 3.12 and Node.js 24 with npm. Extract the entire archive and open a terminal in TraceShield. The initial installation needs internet access for dependencies. No paid API, cloud tenant or AI model is required.
+
+**Windows shortcut** — Extract to a new folder. Stop any old server with Ctrl+C. Run verify.cmd first and look for Local verification passed. Then run start.cmd. On first use open the newly generated .env in VS Code. Use lowercase L followed by digit 1 and only the value to the right of TS_L1_PASSWORD=. Never commit this file.
+
+Keep the previous installation and its matching .env and database together. If a password mismatch is reported, use the original password or restore the matching credentials from your own backup. Avoid deleting databases or copying old virtual environments. A fresh extraction uses a separate database. Changing the local password file does not modify existing accounts.
 
 **Windows PowerShell**
 
@@ -36,6 +40,16 @@ Stop with Ctrl+C. After installation, restart directly with `.venv\Scripts\pytho
 
 ![Investigation console](docs/screenshots/case.png)
 
+## Investigation findings
+
+| Case | Finding | Decision |
+|---|---|---|
+| [INC-001](docs/cases/INC-001.md) | Five failures, suspicious success, forwarding, 125 sends and 70 downloads. Risk 90. | Escalate to L2 and verify financial impact separately. |
+| [INC-002](docs/cases/INC-002.md) | A new device coincided with an unusual sign-in. Risk 25. | Check enrollment and MFA before declaring compromise. |
+| [INC-003](docs/cases/INC-003.md) | Process and protected file anomalies preceded disabled monitoring. Risk 30. | Prioritize independent endpoint review despite the Medium score. |
+
+Explore [all ten cases](docs/cases), [analyst procedures](docs/operations.md) and the [ten-phase release review](docs/validation/README.md). The 40-rule catalog and 20 scenarios are training material. Run backend/validate_cases.py with the project interpreter to verify all four formats for each case. The three-minute video is a guided slideshow made from actual local screens.
+
 ## Docker profiles
 
 With Python and Docker Compose installed, run `python setup.py --docker` for PostgreSQL and the application in a single command. Use `py -3.12` in place of `python` as needed. This profile builds the UI inside Docker. The local SQLite and Docker PostgreSQL databases are separate.
@@ -52,7 +66,7 @@ Both Compose definitions are supplied for local evaluation. The full containers 
 
 ## Engineering
 
-The React and TypeScript dashboard uses TanStack Query, Tailwind CSS, ECharts, React Flow and WebSocket notifications. Python uses FastAPI, Pydantic, SQLAlchemy, Alembic, Argon2id and ReportLab. The optional worker uses Celery and Redis. The UI and API share one origin. Development mode uses npm run dev from frontend with the API running on 8000.
+The React and TypeScript dashboard uses TanStack Query, Tailwind CSS, ECharts, React Flow and WebSocket notifications. Python uses FastAPI, Pydantic, SQLAlchemy, Alembic, Argon2id and pypdf. The optional worker uses Celery and Redis. The UI and API share one origin. Development mode uses npm run dev from frontend with the API running on 8000.
 
 - [Architecture, data contract and limitations](docs/architecture.md)
 - [API schema](docs/openapi.json) and [rule catalog](detection-rules/catalog.json)

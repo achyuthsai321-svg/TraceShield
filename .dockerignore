@@ -12,3 +12,10 @@
 .venv/
 docs/
 .git
+
+**/.collector/
+.env.*
+!.env.example
+*.sqlite*
+*.pem
+*.key

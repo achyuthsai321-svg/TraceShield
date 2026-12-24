@@ -10,3 +10,10 @@
 *.dump
 *.log
 .venv/
+
+**/.collector/
+.env.*
+!.env.example
+*.sqlite*
+*.pem
+*.key

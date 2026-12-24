@@ -1,2 +1,5 @@
-118 passed, 2 warnings in 4.61s
-Matched 180 rows including blobs
+CREATE ROLE
+GRANT
+GRANT
+200 passed, 2 warnings in 10.55s
+Matched 228 rows including blobs

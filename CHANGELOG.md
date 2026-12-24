@@ -1,3 +1,7 @@
+# 0.2.0rc1 · local evaluation
+
+Windows cleanup and launcher changes, sign-in checks, 40 rules, 20 labs, ten documented case studies, alert filters, local intelligence, JSONL reader, case closure consistency, PDF dependency change and cross-database validation.
+
 # Changelog
 
 ## 0.1.0 preview · 2026-12-22

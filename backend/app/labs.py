@@ -22,6 +22,15 @@ catalog = [
     ("Multi-source identity incident", "device grant session document", "identity"),
     ("Cloud account compromise", "location consent grant share", "identity"),
     ("Misleading alerts", "noise confirm location inbox_rule forward send", "email"),
+    (
+        "Endpoint investigation",
+        "process protected_file disable_monitoring heartbeat_gap",
+        "endpoint",
+    ),
+    ("Mailbox delegation", "delegate read_mail delete_mail", "email"),
+    ("Identity recovery review", "reactivate remove_mfa admin_login", "identity"),
+    ("Removable storage investigation", "usb_connect document share", "data"),
+    ("Federation incident", "after_hours_login trust_change grant", "identity"),
 ]
 playbooks = {
     "identity": [
@@ -94,13 +103,30 @@ def scenario(i, user="finance.user@example.org", offset=0):
             emit(
                 a,
                 "m365"
-                if a in ("phish", "inbox_rule", "forward", "send")
+                if a
+                in (
+                    "phish",
+                    "inbox_rule",
+                    "forward",
+                    "send",
+                    "delegate",
+                    "read_mail",
+                    "delete_mail",
+                )
+                else "sysmon"
+                if a in ("process", "protected_file", "usb_connect")
                 else "wazuh"
-                if a == "heartbeat_gap"
+                if a in ("heartbeat_gap", "disable_monitoring")
                 else "cloud",
                 unusual=True,
                 external=a in ("forward", "share"),
-                count={"send": 125, "download": 70, "heartbeat_gap": 22}.get(a, 1),
+                count={
+                    "send": 125,
+                    "download": 70,
+                    "heartbeat_gap": 22,
+                    "read_mail": 180,
+                    "delete_mail": 130,
+                }.get(a, 1),
             )
     return events
 

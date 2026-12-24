@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from argon2 import PasswordHasher
 from sqlalchemy import JSON, Column, LargeBinary, String, create_engine, select, text
-from sqlalchemy.orm import Session, declarative_base
+from sqlalchemy.orm import deferred, Session, declarative_base
 
 from .engine import detect, digest, normalize, score
 from .labs import demo
@@ -24,7 +24,7 @@ class Record(Base):
     kind = Column(String, primary_key=True)
     key = Column(String, primary_key=True)
     data = Column(JSON, nullable=False)
-    blob = Column(LargeBinary)
+    blob = deferred(Column(LargeBinary))
 
 
 def uid():
@@ -77,7 +77,7 @@ def ingest(s, scope, raw, items, actor):
             e = normalize(item)
             id = e["event_id"]
             if id in existing:
-                if any(existing[id][k] != v for k, v in e.items()):
+                if any(existing[id].get(k, "") != v for k, v in e.items()):
                     raise ValueError()
                 results["duplicates"] += 1
                 continue

@@ -262,7 +262,7 @@ function Login() {
               );
               client.invalidateQueries();
             } catch (e) {
-              set(String(e));
+              set(e instanceof Error ? e.message : "Unable to sign in");
             }
           }}
         >
@@ -282,7 +282,20 @@ function Login() {
           <button className="primary">
             Sign in <ChevronRight />
           </button>
-          <p role="alert">{error}</p>
+          {error && (
+            <p role="alert" className="failure">
+              {error}
+            </p>
+          )}
+          <details>
+            <summary>Local demo sign-in help</summary>
+            <p>
+              Use <strong>l1</strong> (lowercase L and digit 1). Open .env in
+              your installation folder and copy only the value after
+              TS_L1_PASSWORD=. Editing this file cannot reset an existing
+              account.
+            </p>
+          </details>
         </form>
       </section>
     </main>
@@ -313,6 +326,9 @@ function App() {
   );
 }
 function Workspace({ user }: { user: Row }) {
+  const [severity, setSeverity] = useState("All"),
+    [state, setState] = useState("All"),
+    [query, setQuery] = useState("");
   const [page, go] = useState(0),
     [id, select] = useState(""),
     [scope, update] = useState(env);
@@ -334,6 +350,15 @@ function Workspace({ user }: { user: Row }) {
     alerts: Row[] = useData("alerts", [], 15000),
     events: Row[] = useData(admin ? "" : "events", [], 15000),
     stats = useData("events/statistics", {}, 15000);
+  const visibleAlerts = alerts.filter(
+    (a) =>
+      (severity === "All" || severity === a.severity) &&
+      (state === "All" || state === a.status) &&
+      [a.id, a.title, a.user, a.owner, a.incident]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
   const open = (id: string) => {
     select(id);
     go(3);
@@ -508,6 +533,52 @@ function Workspace({ user }: { user: Row }) {
           )}
           {page === 2 && (
             <section>
+              <header>
+                <h2>Alert triage</h2>
+                <small aria-live="polite">
+                  {visibleAlerts.length} of {alerts.length} alerts
+                </small>
+              </header>
+              <div className="row triage">
+                <input
+                  aria-label="Search alerts"
+                  placeholder="Rule, user, analyst or case"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                <select
+                  aria-label="Filter severity"
+                  value={severity}
+                  onChange={(e) => setSeverity(e.target.value)}
+                >
+                  {["All", "Critical", "High", "Medium", "Low"].map((v) => (
+                    <option key={v} value={v}>
+                      {v === "All" ? "All severities" : v}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter status"
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                >
+                  {["All", "New", "Acknowledged", "Resolved"].map((v) => (
+                    <option key={v} value={v}>
+                      {v === "All" ? "All statuses" : v}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => {
+                    setQuery("");
+                    setSeverity("All");
+                    setState("All");
+                  }}
+                >
+                  Clear filters
+                </button>
+              </div>
+              {!visibleAlerts.length && <p>No alerts match this view.</p>}
               <Table
                 titles={[
                   "Severity",
@@ -519,7 +590,7 @@ function Workspace({ user }: { user: Row }) {
                   "",
                 ]}
               >
-                {alerts.map((a) => (
+                {visibleAlerts.map((a) => (
                   <tr key={a.key}>
                     <td>
                       <Badge v={a.severity} />
@@ -1054,12 +1125,29 @@ function Lab() {
   if (!id)
     return (
       <>
-        <p>Isolated simulations · Select a case to start the virtual clock.</p>
+        <section>
+          <header>
+            <h2>Investigation practice</h2>
+            <b>
+              {labs.filter((l) => l.completed).length} / {labs.length} complete
+            </b>
+          </header>
+          <progress
+            aria-label="Scenarios completed"
+            value={labs.filter((l) => l.completed).length}
+            max={labs.length || 1}
+          />
+          <p>
+            Choose a simulation to start the clock. Your score and evidence
+            guide appear after submission.
+          </p>
+        </section>
         <div className="gridcards">
           {labs.map((x) => (
             <section key={x.id}>
               <small>
-                LAB-{String(x.id).padStart(3, "0")} / {x.difficulty}
+                LAB-{String(x.id).padStart(3, "0")} / {x.difficulty}{" "}
+                {x.completed && "· Completed"}
               </small>
               <h2>{x.title}</h2>
               <button
@@ -1273,6 +1361,40 @@ function Admin({ user }: { user: Row }) {
     audit: Row[] = useData("audit");
   return (
     <>
+      <section>
+        <h2>Local intelligence</h2>
+        <p>
+          Exact matches for the selected environment. The next accepted import
+          triggers evaluation.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = e.currentTarget;
+            const ip = String(new FormData(f).get("indicator")).trim();
+            run(
+              "intel?ip=" +
+                encodeURIComponent(ip) +
+                "&expires=" +
+                (Math.floor(Date.now() / 1000) + 86400),
+              undefined,
+              "POST",
+              () => {
+                f.reset();
+                notify("Saved for 24 hours");
+              },
+            );
+          }}
+        >
+          <input
+            aria-label="Local indicator"
+            name="indicator"
+            required
+            placeholder="IP, domain or SHA-256"
+          />
+          <button>Add for 24 hours</button>
+        </form>
+      </section>
       <section>
         <h2>Accounts</h2>
         {users.map((u) => (

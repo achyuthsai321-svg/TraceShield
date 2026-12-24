@@ -1,0 +1,10 @@
+INC-001 Critical 90.0 verified PDF, CSV, Markdown and JSON
+INC-002 Medium 25.0 verified PDF, CSV, Markdown and JSON
+INC-003 Medium 30.0 verified PDF, CSV, Markdown and JSON
+INC-004 Medium 25.0 verified PDF, CSV, Markdown and JSON
+INC-005 Medium 25.0 verified PDF, CSV, Markdown and JSON
+INC-006 Low 15.0 verified PDF, CSV, Markdown and JSON
+INC-007 Medium 40.0 verified PDF, CSV, Markdown and JSON
+INC-008 Low 15.0 verified PDF, CSV, Markdown and JSON
+INC-009 Low 10.0 verified PDF, CSV, Markdown and JSON
+INC-010 Medium 25.0 verified PDF, CSV, Markdown and JSON

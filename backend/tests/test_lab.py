@@ -12,6 +12,17 @@ for name in ["L1", "L2", "ADMIN", "MANAGER"]:
 from app.engine import normalize, detect, score, rules, parse, digest
 from app.labs import scenario
 from app.main import app
+from app.store import db
+
+
+@pytest.fixture(scope="module", autouse=True)
+def release_test_database():
+    """Dispose pooled connections before Windows removes the SQLite file."""
+    try:
+        yield
+    finally:
+        db.dispose()
+        tmp.cleanup()
 
 
 def fixtures(i):
@@ -49,7 +60,7 @@ def test_disabled(i):
     )
 
 
-@pytest.mark.parametrize("i", range(1, 16))
+@pytest.mark.parametrize("i", range(1, 21))
 def test_labs(i):
     ev = scenario(i)
     a = detect(ev)
@@ -367,3 +378,133 @@ def test_websocket(client):
         "/api/v1/updates/demo", headers={"origin": "http://testserver"}
     ) as ws:
         assert ws.receive_json() == {"changed": False}
+
+
+@pytest.mark.parametrize("i", [8, 13, 15, 31, 32, 36, 37, 39])
+@pytest.mark.parametrize("delta", [-1, 0, 1])
+def test_thresholds(i, delta):
+    event = dict(fixtures(i)[0], count=int(rules[i]["condition"].split()[2]) + delta)
+    assert any(a["id"] == rules[i]["id"] for a in detect([event])) == (delta >= 0)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [("domain", "example.org"), ("sha256", "a" * 64), ("source_ip", "192.0.2.10")],
+)
+def test_indicator_expiry(client, field, value):
+    auth(client, "admin")
+    assert client.post(
+        "intel", params={"ip": value, "expires": int(time.time()) + 1000}
+    ).is_success
+    e = normalize(dict(scenario(1)[0], **{field: value.upper()}))
+    assert detect([e], {value: 2_000_000_000})[0]["id"] == "TS-019"
+    assert not detect([e], {value: 1})
+
+
+def test_cross_device():
+    raw = dict(
+        EventID=1,
+        EventRecordID=12,
+        User="alex",
+        Computer="host1",
+        TimeCreated="2026-12-22T09:10:00Z",
+    )
+    assert (
+        normalize(raw)["event_id"] != normalize(dict(raw, Computer="host2"))["event_id"]
+    )
+
+
+def test_pending_resolution(client):
+    c = client
+    auth(c, "l1")
+    c.headers["x-environment"] = "imports"
+    assert c.post(
+        "events/ingest", json=scenario(16, "endpoint@example.org", 34)
+    ).is_success
+    case = next(
+        x for x in c.get("incidents").json() if x["user"] == "endpoint@example.org"
+    )
+    path = "incidents/" + case["id"]
+    key = c.post(path + "/response-requests").json()
+    assert c.post(path + "/response-requests").status_code == 409
+    assert c.post(path + "/close", json={"note": "   "}).status_code == 422
+    assert c.post(
+        path + "/close", json={"note": "Approved maintenance confirmed"}
+    ).is_success
+    assert all(a["status"] == "Resolved" for a in c.get(path).json()["alerts"])
+    assert any(
+        x["id"] == key and x["state"] == "Cancelled" for x in c.get("responses").json()
+    )
+
+
+def test_replay_boundaries(client):
+    auth(client, "l1")
+    assert len(client.get("scenarios").json()) == 20
+    assert client.post("replays?i=21").status_code == 422
+    path = "replays/" + client.post("replays?i=20").json()
+    assert client.get(path + "/results").status_code == 409
+    auth(client, "l2")
+    assert client.get(path).status_code == 404
+
+
+def test_wazuh_tail(client, tmp_path):
+    from app.collector import transfer
+    import json
+
+    auth(client, "l1")
+    path = tmp_path / "stream.jsonl"
+    checkpoint = tmp_path / "state.json"
+    row = dict(
+        agent={"name": "WS-91"},
+        rule={"level": 12},
+        timestamp="2026-12-22T12:00:00Z",
+        id="WZ-91",
+        data={"win": {"system": {"eventID": "1"}, "eventdata": {"user": "charlie"}}},
+    )
+    path.write_bytes(json.dumps(row).encode() + b"\n{")
+    import httpx
+
+    with pytest.raises(httpx.HTTPStatusError):
+        transfer(path, checkpoint, client)
+    assert not checkpoint.exists()
+    client.headers["x-environment"] = "imports"
+    assert transfer(path, checkpoint, client)["accepted"] == 1
+    assert any(
+        a["id"] == "TS-033" and a["user"] == "charlie"
+        for a in client.get("alerts").json()
+    )
+    assert transfer(path, checkpoint, client) is None
+    with path.open("ab") as f:
+        f.write(b"}\n")
+    assert transfer(path, checkpoint, client)["rejected"] == 1
+    path.write_bytes(json.dumps(row).encode() + b"\n")
+    assert transfer(path, checkpoint, client)["duplicates"] == 1
+
+
+def test_long_pdf():
+    from io import BytesIO
+    from pypdf import PdfReader
+    from app.reporting import export
+
+    case = dict(
+        id="INC-BOUNDARY",
+        title="Review",
+        environment="demo",
+        user="Alex",
+        score=10,
+        level="Low",
+        status="Open",
+        owner="l1",
+        alerts=[],
+        history=[],
+    )
+    pdf = PdfReader(
+        BytesIO(
+            export(
+                case,
+                [dict(scenario(1)[0], event_id=f"EV-{i}") for i in range(100)],
+                "pdf",
+            )
+        )
+    )
+    assert len(pdf.pages) >= 3 and "EV-99" in pdf.pages[-1].extract_text()

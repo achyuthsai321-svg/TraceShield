@@ -15,6 +15,33 @@ if not python.exists():
 subprocess.run(
     [python, "-m", "pip", "install", "-r", "backend/requirements.txt"], check=True
 )
+if "--verify" in sys.argv:
+    env = os.environ.copy()
+    for key in ("TS_TEST_DB", "DATABASE_URL", "OLLAMA_MODEL", "SEARCH_URL"):
+        env.pop(key, None)
+    subprocess.run(
+        [python, "-m", "pip", "install", "pytest", "pytest-cov"], check=True
+    )
+    subprocess.run(
+        [
+            python.resolve(),
+            "-m",
+            "pytest",
+            "-q",
+            "--cov=app",
+            "--cov-report=term-missing",
+            "--cov-fail-under=90",
+        ],
+        cwd="backend",
+        env=env,
+        check=True,
+    )
+    subprocess.run(
+        [python.resolve(), "validate_cases.py"], cwd="backend", env=env, check=True
+    )
 for args in [["ci"], ["run", "build"]]:
     subprocess.run([npm, *args], cwd="frontend", check=True)
+if "--verify" in sys.argv:
+    print("Local verification passed.")
+    sys.exit(0)
 subprocess.run([python, "setup.py", "--local"], check=True)

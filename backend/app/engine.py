@@ -42,6 +42,8 @@ class Event(BaseModel):
     device_id: str = Field(default="", max_length=128)
     session_id: str = Field(default="", max_length=128)
     message_id: str = Field(default="", max_length=128)
+    domain: str = Field(default="", max_length=253, pattern=r"^[a-zA-Z0-9.-]*$")
+    sha256: str = Field(default="", pattern=r"^(?:[a-fA-F0-9]{64})?$")
     count: int = Field(default=1, ge=1, le=10**8)
     confidence: float = Field(default=1, ge=0, le=1)
     external: bool = False
@@ -56,7 +58,7 @@ class Event(BaseModel):
             raise ValueError("Control characters")
         return x
 
-    @field_validator("action", "user")
+    @field_validator("action", "user", "domain", "sha256")
     @classmethod
     def lower(cls, x):
         return x.casefold()
@@ -83,9 +85,17 @@ def normalize(raw):
             event_id=str(d["id"]),
             timestamp=d["timestamp"],
             device_id=a["name"],
-            user=ed.get("targetUserName") or "host-" + a["name"],
+            unusual=d["rule"].get("level", 0) >= 10,
+            user=ed.get("targetUserName") or ed.get("user") or "host-" + a["name"],
             source_ip=ed.get("ipAddress") or None,
-            action="login" if code in ("4624", "4625") else "endpoint_alert",
+            action={
+                "4624": "login",
+                "4625": "login",
+                "1": "process",
+                "3": "network",
+                "11": "file",
+                "22": "dns",
+            }.get(code, "endpoint_alert"),
             status={"4624": "success", "4625": "failure"}.get(code, "observed"),
         )
     elif "userPrincipalName" in d:
@@ -103,7 +113,19 @@ def normalize(raw):
         code = str(d["EventID"])
         d = dict(
             source="windows" if code in ("4624", "4625") else "sysmon",
-            event_id=str(d["EventRecordID"]),
+            event_id="win-"
+            + digest(
+                json.dumps(
+                    [
+                        d["Computer"],
+                        d.get("Channel", ""),
+                        code,
+                        str(d["EventRecordID"]),
+                        d["TimeCreated"],
+                    ]
+                ).encode()
+            )[:32],
+            unusual=d.get("unusual", False),
             timestamp=d["TimeCreated"],
             user=d.get("TargetUserName") or d.get("User"),
             device_id=d["Computer"],
@@ -183,13 +205,28 @@ Endpoint reporting interruption|device||heartbeat_gap|count >= 15 minutes|Check 
 Unexpected account creation|identity|T1136|create_account|unusual|Verify onboarding
 Unusual administration|identity|T1078|admin|unusual|Review scheduled work
 Suspicious DNS activity|outbound|T1071.004|dns|unusual|Check service discovery
-Local indicator match|intel||any|IP in active feed|Check feed validity
+Local indicator match|intel||any|IP, domain or SHA-256 in active feed|Check feed validity
 External file sharing|outbound|T1567|share|external|Verify partner agreement
 Dormant account activity|identity|T1078|dormant_login|successful|Check return from leave
 Service account activity|identity|T1078|service_login|unusual|Confirm maintenance
 Multiple affected identities|identity|T1110.003|login|3 distinct failed users per IP within 10 minutes|Check shared gateway
 Suspicious session|identity|T1550.004|session|unusual|Check roaming clients
-Possible identity compromise|email|T1114.003|forward|external after anomalous login within 30 minutes|Confirm both actions with owner"""
+Possible identity compromise|email|T1114.003|forward|external after anomalous login within 30 minutes|Confirm both actions with owner
+Account reactivation|identity|T1098|reactivate|unusual|Check HR reinstatement
+Off-hours sign-in|identity|T1078|after_hours_login|unusual|Verify shift schedule and time zone
+MFA removal|identity|T1098|remove_mfa|unusual|Check helpdesk approval
+Administrative session anomaly|identity|T1078|admin_login|unusual|Confirm privileged access window
+New mailbox delegate|email|T1098.002|delegate|unusual|Check assistant coverage
+Bulk mailbox deletion|email|T1070.008|delete_mail|count >= 100|Check retention policy
+External recipient burst|outbound||external_recipients|count >= 50|Verify distribution list
+Unusual process creation|device||process|unusual|Compare signer and parent against baseline
+Protected file modification|data||protected_file|unusual|Compare change ticket and baseline hash
+Unexpected endpoint shutdown|device|T1529|shutdown|unusual|Verify patch schedule
+Blocked connection burst|outbound||blocked_connections|count >= 100|Check firewall changes
+Failed DNS lookup burst|outbound||dns_errors|count >= 50|Check resolver health
+Cloud trust change|identity|T1484.002|trust_change|unusual|Check approved federation changes
+Bulk mailbox reads|email|T1114.002|read_mail|count >= 150|Check migration tasks
+Removable media connected|device||usb_connect|unusual|Check device enrollment"""
 rules = {}
 for i, line in enumerate(spec.splitlines(), 1):
     title, category, technique, action, condition, review = line.split("|")
@@ -204,7 +241,7 @@ for i, line in enumerate(spec.splitlines(), 1):
         severity="Critical"
         if i == 25
         else "Medium"
-        if i in (1, 2, 3, 9, 15, 18, 21)
+        if i in (1, 2, 3, 9, 15, 18, 21, 26, 27, 32, 33, 35, 36, 37, 40)
         else "High",
         version=1,
     )
@@ -237,7 +274,10 @@ def detect(events, feed=None, disabled=()):
                     )
                 )
 
-        if ip and ip in (feed or {}) and t < feed[ip]:
+        if feed and any(
+            v and t < feed.get(v, float("-inf"))
+            for v in (ip, e.get("domain"), e.get("sha256"))
+        ):
             hit(19)
         if e["approved"]:
             continue
