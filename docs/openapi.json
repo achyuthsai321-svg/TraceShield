@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TraceShield",
-    "version": "0.2.0rc1"
+    "version": "1.0.0rc1"
   },
   "paths": {
     "/api/v1/auth/login": {
@@ -14,6 +14,114 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Login"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/start": {
+      "post": {
+        "summary": "Prepare Factor",
+        "operationId": "prepare_factor_api_v1_auth_mfa_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/confirm": {
+      "post": {
+        "summary": "Confirm Factor",
+        "operationId": "confirm_factor_api_v1_auth_mfa_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/recover": {
+      "post": {
+        "summary": "Recover",
+        "operationId": "recover_api_v1_auth_recover_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Recovery"
               }
             }
           },
@@ -608,6 +716,43 @@
       "patch": {
         "summary": "Take",
         "operationId": "take_api_v1_incidents__id__patch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{id}/related": {
+      "get": {
+        "summary": "Leads",
+        "operationId": "leads_api_v1_incidents__id__related_get",
         "parameters": [
           {
             "name": "id",
@@ -1589,6 +1734,22 @@
               "type": "string",
               "title": "Id"
             }
+          },
+          {
+            "name": "previous",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Previous"
+            }
           }
         ],
         "requestBody": {
@@ -1811,6 +1972,26 @@
         ],
         "title": "Body_upload_api_v1_events_import_post"
       },
+      "Confirm": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Password"
+          },
+          "otp": {
+            "type": "string",
+            "maxLength": 6,
+            "title": "Otp",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "Confirm"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1826,6 +2007,12 @@
       },
       "Login": {
         "properties": {
+          "otp": {
+            "type": "string",
+            "maxLength": 6,
+            "title": "Otp",
+            "default": ""
+          },
           "name": {
             "type": "string",
             "pattern": "^[a-z0-9_.-]{1,40}$",
@@ -1859,8 +2046,52 @@
         ],
         "title": "Note"
       },
+      "Recovery": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.-]{1,40}$",
+            "title": "Name"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Code"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 14,
+            "title": "Password"
+          },
+          "lost_device": {
+            "type": "boolean",
+            "title": "Lost Device",
+            "default": false
+          },
+          "current_password": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Current Password",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "code",
+          "password"
+        ],
+        "title": "Recovery"
+      },
       "User": {
         "properties": {
+          "otp": {
+            "type": "string",
+            "maxLength": 6,
+            "title": "Otp",
+            "default": ""
+          },
           "name": {
             "type": "string",
             "pattern": "^[a-z0-9_.-]{1,40}$",

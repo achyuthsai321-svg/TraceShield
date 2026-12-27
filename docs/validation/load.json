@@ -1,0 +1,22 @@
+[
+  {
+    "workers": 4,
+    "batches": 25,
+    "batch_size": 4000,
+    "accepted_seconds": 56.982,
+    "through_projection_seconds": 86.284,
+    "max_request_seconds": 38.268,
+    "stored": 100000,
+    "indexed": 100000
+  },
+  {
+    "workers": 4,
+    "batches": 25,
+    "batch_size": 4000,
+    "accepted_seconds": 69.111,
+    "through_projection_seconds": 95.721,
+    "max_request_seconds": 37.398,
+    "stored": 100000,
+    "indexed": 100000
+  }
+]

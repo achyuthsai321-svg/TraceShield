@@ -1,29 +1,28 @@
-# Release review · 0.2.0rc1
+# Submission verification · 27 December 2026
 
-**Decision** · Suitable for a private synthetic lab. Production release is blocked. The review uses Linux and Python 3.12.16. Each row refers to the original ten-phase plan.
+**Decision** · 1.0.0rc1 is a local lab candidate. Stable release is gated by the items in [the submission guide](../submission.md). The previous Windows results do not establish Windows support for this revision.
 
-| Phase | Verified in this build | Remaining acceptance work |
-|---|---|---|
-| 1 Foundation | Local sign-in, role checks, SQLite and PostgreSQL migration. Startup checks local hashes without revealing passwords. | Native Windows execution, CI runner results, MFA and account recovery |
-| 2 Pipeline | CSV, JSON, JSONL, deduplication, rejection and selected vendor adapters. Synthetic Wazuh tail with partial-line and checkpoint tests. | Real authorized feeds, rotation soak tests and sustained ingestion |
-| 3 Detections | 40 predicates with match, suppression and disablement cases plus threshold checks | Independent benign corpora, target SIEM conversion, calibration |
-| 4 Correlation | Time windows, user isolation, category caps, chronological evidence | Richer entity linking, retrospective changes and high-volume concurrency |
-| 5 Investigation | Ten cases, 40 export content checks, role restrictions, evidence digests, approval separation and closure handling | Immutable custody, versioned evidence, independent analyst review |
-| 6 Integrations | Local IP, domain and SHA-256 intelligence. Mocked search delivery and retry failure. | Live Wazuh, Redis, Celery and OpenSearch stack, vendor validation of technique mappings |
-| 7 Assistant | Mocked model output, citation rejection, deterministic fallback | Real local model review and evaluation of generated claims |
-| 8 Replay | 20 deterministic scenarios, access restrictions, grading and browser playback | Expert grading, persistence controls and learner study |
-| 9 Validation | 200 parameterized tests on each database, 94% SQLite statement coverage across app, 228 restored records matched including blobs. Zero open test.db handles at cleanup under Linux. | Windows file-lock verification, Compose execution, workload and independent security testing |
-| 10 Presentation | 14 Chromium screenshots, three-minute captioned slideshow, OpenAPI schema, investigation reports and startup scripts | Public release, independent installation review and release signing |
+| Requested task | Result and limits |
+|---|---|
+| MFA | TOTP enrollment with password confirmation, encrypted seed, replay rejection and server-side verification. Two Chromium walkthroughs included sign-out and a second login. Optional per account. |
+| Recovery | Six hashed single-use codes, password replacement, session revocation and lost-device flow tested. Requires prior enrollment. |
+| Wazuh | HTTPS Indexer client and local JSONL reader. Tested query pagination over 405 simulated records on actual OpenSearch and normalized synthetic authentication and Windows records. The Wazuh manager package required an unavailable Wazuh service identity. Real agent-to-manager testing remains open. |
+| Redis, Celery, OpenSearch | Started native Redis 7.4.6, Celery 5.7.0 and OpenSearch 2.19.3 processes on Linux. Tested HTTP ingestion, task delivery, indexing and final counts. The script dispatches work after ingestion. Compose and periodic scheduling remain separate acceptance checks. |
+| Rotation and restart | Covered rename/recreate, same-size truncation, partial last line, denied upload and lost HTTP acknowledgement. The reader does not drain a rotated file that has already vanished. |
+| Independent legitimate traffic | [Loghub Linux](https://github.com/logpai/loghub/tree/master/Linux) supplied 123 session-open records across four identities. No alerts on this subset. Selected by log text, without independent benign labels. A fixed year and UTC are supplied for parsing. It cannot establish precision or false-positive rate across the catalog. |
+| Correlation | Cross-account device, session and message context plus IP corroboration. Separate incident records remain intact. The test excludes an IP-only neighbor. |
+| Evidence | SQL update and delete guards tested across five record types. Attachment history includes a parent digest and branch protection. External WORM storage and privileged tamper resistance remain open. |
+| Ollama | Real CPU inference with qwen2.5:0.5b. Preliminary prose confused successful downloads with failures and treated a gap as a count. The final system only accepts referenced IDs and renders facts directly. Two final evaluations produced matching outputs for three cases. [Results](ollama.json) |
+| Concurrent ingestion | Four clients, 25 batches of 4,000 Wazuh-shaped sign-in records per trial. SQLite serializes writes. Both trials reached 100,000 SQL and index records in 86.284 and 95.721 seconds. Maximum request times were 38.268 and 37.398 seconds. Counts verify delivery, not full document equality. Slow requests remain material. This is a short stress test, not a multi-hour soak. |
+| Security assessment | Internal checks only. npm audit and pip-audit reported no known issues in the tested sets. Bandit reported a possible all-interface bind in store.py. Review found a string used to exclude unspecified addresses from case matching, with no network bind. No independent audit, image scan or sign-off. |
+| Stable release | Withheld. The latest code is a release candidate. |
 
-## Reproduction
+## Repeatable checks
 
-- From a fresh extraction run python run_demo.py --verify with Python 3.12 and Node 24. The command installs the test environment, checks coverage, validates case exports and builds the client. Run it separately from the server. Deprecation and build warnings are documented in the logs.
-- From backend, run python benchmark.py with the project environment activated. The deterministic run tested 100,000 synthetic events for send, forward, download and share. Precision was 94.46% and recall 94.80%. There were 500 false positives and 468 misses. The benchmark excludes persistence, queueing, HTTP, and the other rules. It cannot estimate real-world detection accuracy or platform throughput.
-- PostgreSQL testing used an isolated throwaway cluster, infrastructure/init.sh, Alembic upgrade head and scripts/restore-check.sh. That script requires a fresh disposable database and cluster-level backup and creation rights. Never point TS_TEST_DB at an existing installation.
-- Python requirements with resolved dependencies and the npm lock were checked using pip-audit and npm audit. The scans reported no known advisories on the final dependency sets. This does not cover the OS, container images, code review or unknown vulnerabilities.
-- The old temporary SQLite cleanup error was reproduced as an open file descriptor. The revised test module disposes connections before deletion. The FastAPI lifespan also disposes its engine on shutdown. The Windows CI job checks for WinError 32 in captured output.
-- The old project was never opened with the new build. Native Windows access and the user's original credentials are unavailable here. No in-place migration is certified.
+Two Linux SQLite runs and two PostgreSQL runs each passed 217 parameterized cases. SQLite coverage was 93.80% of backend/app statements. Both PostgreSQL restore comparisons matched all 296 rows including binary content. Forty exports per run were compared with source timelines. The Python test client reported a deprecation warning. Chromium exercised sign-in, MFA, related cases, evidence and replay navigation. The production frontend built successfully with bundle and directive warnings. A fresh local launcher test verified database health, home page, generated L1 credentials, 40 rules and 20 scenarios.
 
-See [coverage](coverage.txt), [PostgreSQL recovery](postgres.txt), [exports](exports.txt), [benchmark](benchmark.json) and the [module inventory](../architecture.md).
-
-Known non-failing warnings include the FastAPI test client's deprecated httpx transport, a large frontend bundle and ignored module directives during bundling. The isolated verification environment reported one pytest warning. The shared environment also reported a pytest plugin deprecation.
+- Run python run_demo.py --verify from the root. For PostgreSQL use scripts/restore-check.sh only on a fresh isolated cluster after the test database, application role and migration have been provisioned. Never point TS_TEST_DB at an existing database.
+- Activate the environment. From backend run python benign_check.py with the path to Linux_2k.log_structured.csv. Verify the digest against [the recorded result](benign.json). The earlier four-action synthetic benchmark in benchmark.json is historical and excludes storage and APIs.
+- On an isolated Linux host supply absolute OPENSEARCH_HOME and REDIS_SERVER paths to the extracted distribution and binary. Run bash scripts/live-lab.sh 25 4000 from the root. Only use an unmodified disposable local distribution. Search security is disabled for the loopback test. Separate native service logs and data remain in a temporary folder. The harness tests scroll cleanup, sends four concurrent HTTP clients and checks the final SQL and search counts. See [load results](load.json).
+- With a local model installed, set OLLAMA_URL to http://127.0.0.1:11434 and OLLAMA_MODEL to qwen2.5:0.5b. Run python evaluate_model.py from backend. Inspect mode for fallback. A valid ID does not establish complete evidence selection.
+- [Coverage](coverage.txt) · [Restore comparison](postgres.txt) · [Report checks](exports.txt) · [Earlier architecture and module status](../architecture.md)

@@ -17,6 +17,7 @@ services:
     ports: ["127.0.0.1:8000:8000"]
     environment:
       DATABASE_URL: postgresql+psycopg://ts_lab:${TS_DB_PASSWORD}@db/traceshield
+      TS_MFA_KEY: ${TS_MFA_KEY:?run setup.py}
       TS_ADMIN_PASSWORD: ${TS_ADMIN_PASSWORD}
       TS_MANAGER_PASSWORD: ${TS_MANAGER_PASSWORD}
       TS_L1_PASSWORD: ${TS_L1_PASSWORD}

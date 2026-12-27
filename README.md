@@ -1,10 +1,16 @@
 # TraceShield
 
-**Identity and business email compromise investigations · Local SOC lab · v0.2.0rc1 · private lab preview**
+**Identity and business email compromise investigations · Local SOC lab · v1.0.0rc1 · private lab preview**
 
 TraceShield helps an analyst reconstruct what happened to a mailbox, decide which alerts belong together, preserve supporting records and explain an escalation. A finance team might first notice unusual payment instructions. Here, an analyst can check whether sign-in failures, new device activity, forwarding and bulk messages support an account compromise hypothesis.
 
 ![TraceShield overview with synthetic cases](docs/screenshots/overview.png)
+
+## Submission build
+
+[Five-minute demonstration and MFA setup](docs/submission.md) · [Validation and open release gates](docs/validation/README.md)
+
+This release candidate adds authenticator sign-in, single-use recovery codes, cross-case leads, append-only SQL evidence controls, versioned attachments and a Wazuh Indexer reader. Start in a fresh directory. Keep the older installation and its private configuration intact. The screenshots and guided slideshow show the earlier dashboard layout.
 
 ## Start on Windows 11, WSL2 or Linux
 
@@ -60,7 +66,7 @@ For the experimental search profile, first generate credentials with `python set
 docker compose -f docker-compose.yml -f docker-compose.full.yml up --build
 ```
 
-This adds Redis, a Celery worker with a periodic outbox task, and an isolated OpenSearch node. It indexes newly ingested normalized records only. The screen still queries SQL. The model service is opt-in through `--profile ai` before `up`. Install an instruction model in the Ollama container, set OLLAMA_MODEL in .env to the installed model name and recreate the API container. If no model is set, the summary is a deterministic outline. Model calls send event times, action labels, statuses and opaque references to the configured local endpoint. Verify every draft manually.
+This adds Redis, a Celery worker with a periodic outbox task, and an isolated OpenSearch node. It indexes newly ingested normalized records only. The screen still queries SQL. The model service is opt-in through `--profile ai` before `up`. Install an instruction model in the Ollama container, set OLLAMA_MODEL in .env to the installed model name and recreate the API container. If no model is set, the summary is a deterministic outline. Model calls send a limited projection of event times, action labels, status, flags, counts and opaque references. The model selects evidence IDs. TraceShield renders facts from the stored events. Verify completeness against the timeline.
 
 Both Compose definitions are supplied for local evaluation. The full containers were not executed during preparation. Search security is disabled on a private Docker network. Keep this deployment isolated. Do not expose any service to a public network or feed it sensitive records.
 

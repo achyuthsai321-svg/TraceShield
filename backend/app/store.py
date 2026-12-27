@@ -12,8 +12,11 @@ from .engine import detect, digest, normalize, score
 from .labs import demo
 
 Base = declarative_base()
+url = os.getenv("DATABASE_URL", "sqlite:///traceshield.db")
 db = create_engine(
-    os.getenv("DATABASE_URL", "sqlite:///traceshield.db"), pool_pre_ping=True
+    url,
+    pool_pre_ping=True,
+    connect_args={"timeout": 90} if url.startswith("sqlite") else {},
 )
 ph = PasswordHasher()
 
@@ -68,7 +71,12 @@ def audit(s, user, action, ref="", scope="system"):
 def ingest(s, scope, raw, items, actor):
     batch = uid()
     add(s, "raw", batch, dict(at=now(), sha256=digest(raw), actor=actor), scope, raw)
-    existing = {r.key: r.data for r in rows(s, "event", scope)}
+    existing = {
+        key: data
+        for key, data in s.execute(
+            select(Record.key, Record.data).filter_by(scope=scope, kind="event")
+        )
+    }
     results = dict(accepted=0, duplicates=0, rejected=0, batch=batch)
     for n, item in enumerate(items, 1):
         try:
@@ -189,6 +197,7 @@ def correlate(s, scope, events):
 
 def setup():
     Base.metadata.create_all(db)
+    protect_records()
     with Session(db) as s, s.begin():
         lock(s)
         if not get(s, "user", "admin"):
@@ -199,3 +208,60 @@ def setup():
                 add(s, "user", role, dict(role=role, password=ph.hash(pw), active=True))
             data = demo()
             ingest(s, "demo", json.dumps(data).encode(), data, "setup")
+
+
+def protect_records():
+    """Reject even direct SQL mutation of stored evidence under normal operation."""
+    with db.begin() as conn:
+        if db.dialect.name == "sqlite":
+            for op in ("UPDATE", "DELETE"):
+                conn.exec_driver_sql(f"""CREATE TRIGGER IF NOT EXISTS evidence_{op} BEFORE {op} ON records
+                WHEN OLD.kind IN ('attachment','raw','event','audit','report')
+                BEGIN SELECT RAISE(ABORT,'append-only record'); END""")
+            conn.exec_driver_sql("""CREATE TRIGGER IF NOT EXISTS evidence_insert BEFORE INSERT ON records
+            WHEN NEW.kind IN ('attachment','raw','event','audit','report') AND EXISTS
+            (SELECT 1 FROM records WHERE scope=NEW.scope AND kind=NEW.kind AND key=NEW.key)
+            BEGIN SELECT RAISE(ABORT,'append-only record'); END""")
+        elif db.dialect.name == "postgresql":
+            conn.exec_driver_sql("""CREATE OR REPLACE FUNCTION protect_evidence() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN RAISE EXCEPTION 'append-only record'; END; $$""")
+            conn.exec_driver_sql("""CREATE OR REPLACE TRIGGER evidence_lock BEFORE UPDATE OR DELETE ON records
+            FOR EACH ROW WHEN (OLD.kind IN ('attachment','raw','event','audit','report')) EXECUTE FUNCTION protect_evidence()""")
+
+
+def related(s, scope, case):
+    """Return leads only. No write or cross-case evidence merge."""
+
+    def attributes(d):
+        fields = ("session_id", "device_id", "source_ip", "message_id")
+        return {
+            (k, e.data[k])
+            for key in d["timeline"]
+            if (e := get(s, "event", key, scope))
+            for k in fields
+            if e.data.get(k) not in (None, "", "-", "unknown", "0.0.0.0", "::")
+        }
+
+    anchor = attributes(case)
+    leads = []
+    for row in rows(s, "incident", scope):
+        other = row.data
+        if (
+            other["id"] == case["id"]
+            or max(other["start"], case["start"]) - min(other["end"], case["end"])
+            > 3600
+        ):
+            continue
+        shared = anchor & attributes(other)
+        if other["user"] == case["user"]:
+            shared.add(("user", case["user"]))
+        if not any(k != "source_ip" for k, _ in shared):
+            continue
+        leads.append(
+            dict(
+                id=other["id"],
+                user=other["user"],
+                matches=[dict(field=k, value=v) for k, v in sorted(shared)],
+            )
+        )
+    return sorted(leads, key=lambda v: (-len(v["matches"]), v["id"]))[:20]

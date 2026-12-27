@@ -508,3 +508,212 @@ def test_long_pdf():
         )
     )
     assert len(pdf.pages) >= 3 and "EV-99" in pdf.pages[-1].extract_text()
+
+
+def test_two_factor_and_recovery(client, monkeypatch):
+    import pyotp
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setenv("TS_MFA_KEY", Fernet.generate_key().decode())
+    auth(client, "admin")
+    x = dict(name="trainee", password=secrets.token_urlsafe(24))
+    assert client.post("users", json=dict(**x, role="l1")).is_success
+    client.headers["x-csrf"] = client.post("auth/login", json=x).json()["csrf"]
+    assert client.post("auth/mfa/start", json={"password": "wrong"}).status_code == 403
+    key = client.post("auth/mfa/start", json=x).json()["secret"]
+    assert client.post("auth/mfa/confirm", json=dict(x, otp="bad")).status_code == 403
+    totp = pyotp.TOTP(key)
+    previous = totp.at(time.time() - 30)
+    codes = client.post("auth/mfa/confirm", json=dict(x, otp=previous)).json()["codes"]
+    assert len(set(codes)) == 6 and client.get("auth/me").json()["mfa"]
+    assert client.post("auth/mfa/start", json=x).status_code == 409
+    assert client.post("auth/login", json=x).status_code == 401
+    assert client.post("auth/login", json=dict(x, otp=previous)).status_code == 401
+    assert client.post("auth/login", json=dict(x, otp=totp.now())).is_success
+    y = dict(name=x["name"], password=secrets.token_urlsafe(24), code=codes[0])
+    assert client.post("auth/recover", json=y).is_success
+    assert client.get("auth/me").status_code == 401
+    assert client.post("auth/recover", json=y).status_code == 403
+    assert client.post("auth/login", json=y).status_code == 401
+    z = dict(y, code=codes[1], lost_device=True, password=secrets.token_urlsafe(24))
+    assert client.post("auth/recover", json=z).status_code == 403
+    assert client.post(
+        "auth/recover", json=dict(z, current_password=y["password"])
+    ).is_success
+    assert client.post("auth/login", json=z).is_success
+    assert not client.get("auth/me").json()["mfa"]
+    assert client.post("auth/recover", json=dict(y, code=codes[2])).status_code == 403
+
+
+@pytest.mark.parametrize("kind", ["raw", "attachment", "audit", "event", "report"])
+@pytest.mark.parametrize(
+    "operation", ["UPDATE records SET data=data", "DELETE FROM records"]
+)
+def test_append_only(client, kind, operation):
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from app.store import Session, add, uid
+
+    with Session(db) as s, s.begin():
+        add(s, kind, uid(), {}, "guard-test")
+    with pytest.raises(DBAPIError), db.begin() as conn:
+        conn.execute(
+            text(operation + " WHERE kind=:kind AND scope='guard-test'"),
+            dict(kind=kind),
+        )
+
+
+def test_leads_and_versions(client):
+    auth(client, "l1")
+    client.headers["x-environment"] = "imports"
+    e = scenario(1, "one", 99)[1]
+    events = [
+        e,
+        dict(e, event_id="case-two", user="two", session_id="different"),
+        dict(
+            e,
+            event_id="case-three",
+            user="three",
+            device_id="other",
+            session_id="different2",
+        ),
+    ]
+    assert client.post("events/ingest", json=events).json()["accepted"] == 3
+    cases = {x["user"]: "incidents/" + x["id"] for x in client.get("incidents").json()}
+    leads = client.get(cases["one"] + "/related").json()
+    assert [x["user"] for x in leads] == ["two"]
+    assert {m["field"] for m in leads[0]["matches"]} == {"source_ip", "device_id"}
+    path = cases["one"] + "/attachments"
+    first = client.post(path, files={"file": ("a", b"one")}).json()
+    nxt = "/attachments?previous=" + first["id"]
+    assert (
+        client.post(cases["two"] + nxt, files={"file": ("a", b"two")}).status_code
+        == 409
+    )
+    second = client.post(cases["one"] + nxt, files={"file": ("a", b"two")}).json()
+    assert second["version"] == 2 and first["sha256"] == second["previous_sha256"]
+    assert (
+        client.post(cases["one"] + nxt, files={"file": ("a", b"three")}).status_code
+        == 409
+    )
+    assert client.get("attachments/" + first["id"]).content == b"one"
+
+
+def test_rotation_and_retry(client, tmp_path):
+    import json, httpx
+    from app.collector import transfer
+
+    auth(client, "l1")
+    client.headers["x-environment"] = "imports"
+    p = tmp_path / "alerts.json"
+    state = tmp_path / "state"
+
+    def write(i):
+        e = dict(
+            agent=dict(name="server"),
+            rule=dict(level="3", groups=["authentication_success"]),
+            timestamp="2026-12-24T05:00:00Z",
+            data=dict(srcip="192.0.2.3", dstuser="guest"),
+            id=f"agent-{i}",
+        )
+        p.write_bytes((json.dumps(e) + "\n").encode())
+        assert normalize(e)["status"] == "success"
+
+    write(1)
+    assert transfer(p, state, client)["accepted"] == 1
+    p.rename(tmp_path / "old")
+    write(2)
+    assert transfer(p, state, client)["accepted"] == 1
+    write(3)
+
+    class Interrupted:
+        def post(self, *args, **kwargs):
+            client.post(*args, **kwargs).raise_for_status()
+            raise httpx.ReadTimeout("lost acknowledgement")
+
+    with pytest.raises(httpx.ReadTimeout):
+        transfer(p, state, Interrupted())
+    assert transfer(p, state, client)["duplicates"] == 1
+    assert transfer(p, state, client) is None
+
+
+@pytest.mark.parametrize("failed", [True, False])
+def test_indexer_cursor(failed):
+    from app.wazuh import pages
+    import httpx
+
+    requests = []
+
+    def respond(req):
+        requests.append(req.method)
+        hits = [{"_source": {"id": "sample"}}] if len(requests) == 1 else []
+        return httpx.Response(
+            200,
+            json={"_scroll_id": "token", "timed_out": failed, "hits": {"hits": hits}},
+        )
+
+    with httpx.Client(
+        base_url="https://index.example", transport=httpx.MockTransport(respond)
+    ) as source:
+        if failed:
+            with pytest.raises(RuntimeError):
+                list(pages(source, "now-1m", "now"))
+        else:
+            assert list(pages(source, "now-1m", "now")) == [[{"id": "sample"}]]
+    assert requests[-1] == "DELETE"
+
+
+def test_wazuh_cli(monkeypatch):
+    from app import wazuh
+    import httpx
+    import sys
+
+    def mock(req):
+        return httpx.Response(200, json={"csrf": "test", "hits": {"hits": []}})
+
+    original = httpx.Client
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        lambda **kw: original(transport=httpx.MockTransport(mock), **kw),
+    )
+    monkeypatch.setattr(wazuh, "getpass", lambda *a: "sample")
+    monkeypatch.setattr("builtins.input", lambda *a: "sample")
+    monkeypatch.setattr(sys, "argv", ["wazuh", "now-1m", "now"])
+    monkeypatch.setenv("WAZUH_INDEXER", "http://index.example")
+    with pytest.raises(SystemExit):
+        wazuh.main()
+    monkeypatch.setenv("WAZUH_INDEXER", "https://index.example")
+    import certifi
+
+    monkeypatch.setenv("WAZUH_CA", certifi.where())
+    wazuh.main()
+
+
+def test_untrusted_model_prose_is_discarded(client, monkeypatch):
+    import json, httpx
+
+    auth(client, "l1")
+    monkeypatch.setenv("OLLAMA_MODEL", "test")
+
+    def fake(url, **kw):
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={
+                "response": json.dumps(
+                    {
+                        "evidence": ["E0"],
+                        "summary": "False conclusion",
+                        "missing": "False conclusion",
+                    }
+                )
+            },
+        )
+
+    monkeypatch.setattr(httpx, "post", fake)
+    path = "incidents/" + client.get("incidents").json()[0]["id"]
+    draft = client.post(path + "/summarize").json()
+    assert draft["mode"].startswith("Ollama")
+    assert "False conclusion" not in str(draft)
+    assert "forward" in draft["summary"] and "download (70)" in draft["summary"]

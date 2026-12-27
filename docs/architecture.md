@@ -52,12 +52,12 @@ Cases require the same normalized user and a maximum 60-minute span between aler
 
 | Modules | Available | Remaining |
 |---|---|---|
-| M01 | Roles, sessions, account creation and disablement | MFA, credential recovery, tenant administration |
-| M02–03 | File adapters, raw batches, normalization, review | Managed collectors, richer redaction, source-specific IDs |
+| M01 | Roles, sessions, TOTP enrollment, recovery codes and account disablement | Central identity and tenant administration |
+| M02–03 | Indexer scroll, JSONL tail, raw batches, normalization, review | Managed collectors, richer redaction, source-specific IDs |
 | M04–05 | 40 Python rules, toggles, dry runs, local indicator expiry | Rule authoring, provider cache |
-| M06–08 | Time windows, weighted score, technique hypotheses | Confidence calibration, validated ATT&CK coverage, SIEM conversion pipelines |
-| M09–11 | Generated cases, timeline, attachments, notes, approvals | Manual cases, immutable custody storage, attachment version chains |
-| M12–13 | Cited summaries, fallback, guided checks, simulated decisions | Free-form evidence Q&A, deeper retrieval, seven distinct playbooks |
+| M06–08 | Shared entity leads, time windows, weighted score, technique hypotheses | Confidence calibration, validated ATT&CK coverage, SIEM conversion pipelines |
+| M09–11 | Generated cases, timeline, attachment version chains, SQL mutation guards, notes, approvals | Manual cases, external retention-locked custody |
+| M12–13 | Model-selected evidence and verified timelines, fallback, guided checks, simulated decisions | Free-form evidence Q&A, deeper retrieval, seven distinct playbooks |
 | M14 | 20 short scenarios, virtual clock, server grading | Durable resume UI, richer distractors, human review of report quality |
 | M15 | Incident PDF, CSV timeline, JSON and Markdown, assessment JSON | Shift and periodic reports, complete SOC metrics and multi-language PDF fonts |
 | M16 | Health, metrics, audit, search retries and failure records | Grafana dashboards, retention jobs, resilient distributed ingestion |

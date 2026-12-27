@@ -19,6 +19,15 @@ if not p.exists():
             "TS_DB_PASSWORD",
         ]:
             print(key + "=" + secrets.token_urlsafe(24), file=f)
+if not any(line.startswith("TS_MFA_KEY=") for line in p.read_text().splitlines()):
+    import base64
+
+    with p.open("a") as f:
+        print(
+            "\nTS_MFA_KEY="
+            + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
+            file=f,
+        )
 print("Sign in as l1 with TS_L1_PASSWORD from .env. Keep .env private.", flush=True)
 if "--docker" in sys.argv:
     subprocess.run(["docker", "compose", "up", "--build"], check=True)
@@ -32,6 +41,7 @@ if "--local" in sys.argv:
         for line in p.read_text(encoding="utf-8-sig").splitlines()
         if "=" in line and not line.lstrip().startswith("#")
     )
+    os.environ["TS_MFA_KEY"] = config["TS_MFA_KEY"]
     for role in ("ADMIN", "L1", "L2", "MANAGER"):
         key = f"TS_{role}_PASSWORD"
         if not 14 <= len(config.get(key, "")) <= 256:

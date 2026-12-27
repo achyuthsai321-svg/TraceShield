@@ -243,6 +243,167 @@ function Chart({ items, pie = false }: { items: Row[]; pie?: boolean }) {
   }, [items, pie]);
   return <div ref={ref} style={{ height: 200 }} />;
 }
+function Security({ user }: { user: Row }) {
+  const [secret, setSecret] = useState(""),
+    [codes, save] = useState<string[]>([]),
+    [msg, setMsg] = useState("");
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Account security</button>
+      {open && (
+        <dialog open className="security">
+          <h2>Account security</h2>
+          {codes.length ? (
+            <>
+              <h3>Save your single-use recovery codes</h3>
+              <p>
+                Keep these offline. They will disappear when you close this
+                dialog. Wait for a new authenticator code before signing back
+                in.
+              </p>
+              <pre>{codes.join("\n")}</pre>
+            </>
+          ) : user.mfa ? (
+            <p>Authenticator verification is enabled.</p>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const f = e.currentTarget;
+                try {
+                  const data = Object.fromEntries(new FormData(f));
+                  const result = await api(
+                    "auth/mfa/" + (secret ? "confirm" : "start"),
+                    "POST",
+                    data,
+                  );
+                  setMsg("");
+                  if (secret) {
+                    save(result.codes);
+                    setSecret("");
+                    f.reset();
+                    client.invalidateQueries({ queryKey: ["me"] });
+                  } else setSecret(result.secret);
+                } catch (error) {
+                  setMsg(String(error));
+                }
+              }}
+            >
+              <p>
+                Enable two-step sign-in with a time-based authenticator app.
+              </p>
+              <label>
+                Current password
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+              {secret && (
+                <>
+                  <p>
+                    Add this key to your authenticator within 10 minutes. Keep
+                    it private.
+                  </p>
+                  <code>{secret}</code>
+                  <label>
+                    Six-digit code
+                    <input name="otp" pattern="[0-9]{6}" required />
+                  </label>
+                </>
+              )}
+              <button className="primary">
+                {secret ? "Verify and enable" : "Set up authenticator"}
+              </button>
+            </form>
+          )}
+          <p role="alert">{msg}</p>
+          <button
+            onClick={() => {
+              setOpen(false);
+              setSecret("");
+              setMsg("");
+              save([]);
+            }}
+          >
+            Close
+          </button>
+        </dialog>
+      )}
+    </>
+  );
+}
+
+function Recovery() {
+  const [lost, change] = useState(false),
+    [msg, set] = useState("");
+  return (
+    <details>
+      <summary>Recover my account</summary>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const f = e.currentTarget;
+          try {
+            await api("auth/recover", "POST", {
+              ...Object.fromEntries(new FormData(f)),
+              lost_device: lost,
+            });
+            f.reset();
+            change(false);
+            set(
+              "Password reset. Sign in again. If you reset your device, enroll a new authenticator.",
+            );
+          } catch (error) {
+            set(String(error));
+          }
+        }}
+      >
+        <p>
+          Use a saved recovery code from authenticator enrollment. Password
+          recovery keeps two-step sign-in enabled.
+        </p>
+        <input name="name" placeholder="Username" required />
+        <input
+          name="code"
+          type="password"
+          placeholder="Single-use recovery code"
+          required
+        />
+        <label>
+          <input
+            type="checkbox"
+            checked={lost}
+            onChange={(e) => change(e.target.checked)}
+          />{" "}
+          I lost my authenticator
+        </label>
+        {lost && (
+          <input
+            name="current_password"
+            type="password"
+            placeholder="Current password"
+            required
+          />
+        )}
+        <input
+          type="password"
+          autoComplete="new-password"
+          name="password"
+          minLength={14}
+          placeholder="New password (14+ characters)"
+          required
+        />
+        <button>Reset password</button>
+        <p role="status">{msg}</p>
+      </form>
+    </details>
+  );
+}
+
 function Login() {
   const [error, set] = useState("");
   return (
@@ -279,6 +440,15 @@ function Login() {
               autoComplete="current-password"
             />
           </label>
+          <label>
+            Authenticator code (if enabled)
+            <input
+              name="otp"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+            />
+          </label>
           <button className="primary">
             Sign in <ChevronRight />
           </button>
@@ -297,6 +467,7 @@ function Login() {
             </p>
           </details>
         </form>
+        <Recovery />
       </section>
     </main>
   );
@@ -445,6 +616,7 @@ function Workspace({ user }: { user: Row }) {
           );
         })}
         <div className="account">
+          <Security user={user} />
           <b>
             {user.name} · {user.role.toUpperCase()}
           </b>
@@ -767,6 +939,7 @@ function Investigation({
 }) {
   const path = "incidents/" + id;
   const files: Row[] = useData(path + "/attachments");
+  const leads: Row[] = useData(path + "/related");
   const d = useData(path, null),
     events: Row[] = useData(path + "/timeline"),
     proof: Row[] = useData(path + "/evidence"),
@@ -882,6 +1055,26 @@ function Investigation({
             </>
           )}
           {tab === 1 && (
+            <section>
+              <h3>Related investigations</h3>
+              {!leads.length && (
+                <p>
+                  No shared identity, session, device or message within an hour.
+                </p>
+              )}
+              {leads.map((l) => (
+                <article key={l.id}>
+                  {l.id} · {l.user}
+                  <small>
+                    {l.matches
+                      .map((m: Row) => m.field + " = " + m.value)
+                      .join(" · ")}
+                  </small>
+                </article>
+              ))}
+            </section>
+          )}
+          {tab === 1 && (
             <div style={{ height: 420 }}>
               <ReactFlow
                 nodes={nodes}
@@ -915,9 +1108,28 @@ function Investigation({
               )}
               {files.map((f) => (
                 <article key={f.id}>
-                  {f.actor} · {f.size} bytes ·{" "}
+                  Version {f.version} · {f.actor} · {f.size} bytes ·{" "}
                   {f.verified ? "Verified" : "Failed"}
                   <pre>{f.sha256}</pre>
+                  {f.previous && <small>Previous · {f.previous}</small>}
+                  {!closed &&
+                    !files.some((other: Row) => other.previous === f.id) && (
+                      <label>
+                        Add next version
+                        <input
+                          type="file"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              const form = new FormData();
+                              form.set("file", file);
+                              run(path + "/attachments?previous=" + f.id, form);
+                              e.target.value = "";
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
                   <button
                     onClick={() => run("attachments/" + f.id, undefined, "GET")}
                   >

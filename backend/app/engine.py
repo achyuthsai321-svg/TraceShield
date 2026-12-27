@@ -80,14 +80,22 @@ def normalize(raw):
         w = d.get("data", {}).get("win", {})
         ed = w.get("eventdata", {})
         code = str(w.get("system", {}).get("eventID", ""))
+        extra = d.get("data", {})
+        groups = d["rule"].get("groups", [])
+        mapped = "authentication_failed" in groups or "authentication_success" in groups
+        source = ed.get("ipAddress") or extra.get("srcip")
         d = dict(
             source="wazuh",
             event_id=str(d["id"]),
             timestamp=d["timestamp"],
             device_id=a["name"],
-            unusual=d["rule"].get("level", 0) >= 10,
-            user=ed.get("targetUserName") or ed.get("user") or "host-" + a["name"],
-            source_ip=ed.get("ipAddress") or None,
+            unusual=int(d["rule"].get("level", 0)) >= 10,
+            user=ed.get("targetUserName")
+            or ed.get("user")
+            or extra.get("dstuser")
+            or extra.get("srcuser")
+            or "host-" + a["name"],
+            source_ip=source if source not in ("-", "") else None,
             action={
                 "4624": "login",
                 "4625": "login",
@@ -95,8 +103,15 @@ def normalize(raw):
                 "3": "network",
                 "11": "file",
                 "22": "dns",
-            }.get(code, "endpoint_alert"),
-            status={"4624": "success", "4625": "failure"}.get(code, "observed"),
+            }.get(code, "login" if mapped else "endpoint_alert"),
+            status={"4624": "success", "4625": "failure"}.get(
+                code,
+                "failure"
+                if "authentication_failed" in groups
+                else "success"
+                if mapped
+                else "observed",
+            ),
         )
     elif "userPrincipalName" in d:
         d = dict(

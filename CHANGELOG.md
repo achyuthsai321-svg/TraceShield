@@ -1,3 +1,7 @@
+# 1.0.0rc1 · 27 December 2026
+
+Added TOTP and offline recovery, versioned evidence, SQL write guards, cross-case leads, read-only Wazuh Indexer snapshots, checkpoint recovery, live projection tests and grounded model output. See docs/submission.md for remaining release gates.
+
 # 0.2.0rc1 · local evaluation
 
 Windows cleanup and launcher changes, sign-in checks, 40 rules, 20 labs, ten documented case studies, alert filters, local intelligence, JSONL reader, case closure consistency, PDF dependency change and cross-database validation.

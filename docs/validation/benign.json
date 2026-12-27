@@ -1,0 +1,7 @@
+{
+  "dataset": "Loghub Linux_2k.log_structured.csv",
+  "sha256": "7c86d7b0ecb961a25f00d9475a154df97613b9974f31ce142a146caa2017c71e",
+  "session_openings": 123,
+  "identities": 4,
+  "alerts": 0
+}

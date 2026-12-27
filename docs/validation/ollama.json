@@ -1,0 +1,59 @@
+[
+  {
+    "case": 1,
+    "model": "qwen2.5:0.5b",
+    "summary": "2026-12-22T17:13:00Z login (1) failure\n2026-12-22T17:14:00Z login (1) failure\n2026-12-22T17:15:00Z login (1) failure\n2026-12-22T17:16:00Z login (1) failure\n2026-12-22T17:17:00Z login (1) failure\n2026-12-22T17:18:00Z login (1) success new_device, unusual\n2026-12-22T17:19:00Z inbox_rule (1) success unusual\n2026-12-22T17:20:00Z forward (1) success unusual, external\n2026-12-22T17:21:00Z send (125) success unusual\n2026-12-22T17:22:00Z download (70) success unusual",
+    "evidence": [
+      "EVT-04202",
+      "EVT-04203",
+      "EVT-04204",
+      "EVT-04205",
+      "EVT-04206",
+      "EVT-04207",
+      "EVT-04208",
+      "EVT-04209",
+      "EVT-04210",
+      "EVT-04211"
+    ],
+    "missing": "Confirm the forwarding destination and mailbox authorization.",
+    "mode": "Ollama evidence selection \u00b7 facts rendered from logs",
+    "steps": [
+      "Preserve headers and mailbox audit records",
+      "Verify forwarding destination and payment changes independently",
+      "Request a simulated forwarding suspension"
+    ]
+  },
+  {
+    "case": 2,
+    "model": "qwen2.5:0.5b",
+    "summary": "2026-12-22T17:25:00Z login (1) success new_device, unusual",
+    "evidence": [
+      "EVT-04302"
+    ],
+    "missing": "Verify activity and account ownership.",
+    "mode": "Ollama evidence selection \u00b7 facts rendered from logs",
+    "steps": [
+      "Validate sign-in and device ownership",
+      "Check session history and MFA changes",
+      "Request a simulated session revocation"
+    ]
+  },
+  {
+    "case": 3,
+    "model": "qwen2.5:0.5b",
+    "summary": "2026-12-22T17:37:00Z process (1) success unusual\n2026-12-22T17:38:00Z protected_file (1) success unusual\n2026-12-22T17:39:00Z disable_monitoring (1) success unusual\n2026-12-22T17:40:00Z heartbeat_gap (22 minutes) success unusual",
+    "evidence": [
+      "EVT-04402",
+      "EVT-04403",
+      "EVT-04404",
+      "EVT-04405"
+    ],
+    "missing": "Obtain the endpoint maintenance ticket and process ancestry.",
+    "mode": "Ollama evidence selection \u00b7 facts rendered from logs",
+    "steps": [
+      "Identify affected files and recipients",
+      "Verify access authorization",
+      "Request simulated sharing restriction"
+    ]
+  }
+]

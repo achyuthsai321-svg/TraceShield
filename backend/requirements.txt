@@ -11,3 +11,5 @@ pypdf==7.2.0
 SQLAlchemy==2.1.10
 uvicorn==0.52.1
 websockets==16.0
+pyotp==2.12.5
+cryptography==51.0.1

@@ -370,3 +370,7 @@ form {
 .login summary {cursor:pointer;color:#77cffa}
 .login .failure {color:#ffc4c4;border-left:3px solid #ee6868;padding:.5rem .8rem;background:#341e2e}
 progress {width:100%;accent-color:#22c3e4;height:9px;margin:.6rem 0}
+dialog.security {position:fixed;z-index:500;inset:0;margin:auto;max-height:90vh;overflow:auto;width:min(92vw,470px);background:#152135;border:1px solid #395574;border-radius:18px;color:#f7fcff;padding:26px;box-shadow:0 0 0 100vmax #020819c9}
+.security code,.security pre {overflow-wrap:anywhere;font-size:14px;color:#73e2f1}
+.security label,.security input {display:block;width:100%;margin:12px 0}
+.login input[type=checkbox]{width:auto}

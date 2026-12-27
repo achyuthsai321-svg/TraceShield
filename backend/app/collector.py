@@ -1,6 +1,7 @@
 """Read complete lines from one authorized local JSONL export into Imports."""
 
 import argparse
+import hashlib
 from getpass import getpass
 import json
 from pathlib import Path
@@ -17,7 +18,10 @@ def transfer(path, checkpoint, client):
         stat = os.fstat(f.fileno())
         identity = [str(path.resolve()), stat.st_dev, stat.st_ino]
         if saved.get("identity") == identity and stat.st_size >= saved["position"]:
-            f.seek(saved["position"])
+            f.seek(max(0, saved["position"] - 4096))
+            tail = f.read(min(saved["position"], 4096))
+            if hashlib.sha256(tail).hexdigest() != saved.get("tail"):
+                f.seek(0)
         batch = bytearray()
         for _ in range(250):
             row = f.readline(1_000_001)
@@ -29,6 +33,9 @@ def transfer(path, checkpoint, client):
             position = f.tell()
             if len(batch) >= 3_500_000:
                 break
+        if batch:
+            f.seek(max(0, position - 4096))
+            fingerprint = hashlib.sha256(f.read(min(4096, position))).hexdigest()
     if not batch:
         return None
     result = (
@@ -40,7 +47,9 @@ def transfer(path, checkpoint, client):
         .json()
     )
     tmp = checkpoint.with_suffix(".tmp")
-    tmp.write_text(json.dumps(dict(identity=identity, position=position)))
+    tmp.write_text(
+        json.dumps(dict(identity=identity, position=position, tail=fingerprint))
+    )
     tmp.replace(checkpoint)
     return result
 
@@ -63,12 +72,22 @@ def main():
     ) as c:
         login = c.post(
             "auth/login",
-            json=dict(name=input("Analyst username: "), password=getpass()),
+            json=dict(
+                name=input("Analyst username: "),
+                password=getpass(),
+                otp=getpass("Authenticator code if enabled: "),
+            ),
         ).raise_for_status()
         c.headers["X-CSRF"] = login.json()["csrf"]
         try:
             while True:
-                result = transfer(args.path, state / (key + ".json"), c)
+                try:
+                    result = transfer(args.path, state / (key + ".json"), c)
+                except (FileNotFoundError, httpx.TransportError):
+                    if not args.follow:
+                        raise
+                    time.sleep(3)
+                    continue
                 if result:
                     print(result, flush=True)
                 elif args.follow:
